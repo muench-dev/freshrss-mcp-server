@@ -108,6 +108,12 @@ try {
 	console.log('Enabled/disabled routing passed');
 	const admin = await login('admin');
 	const alice = await login('alice');
+	const panel = (await admin.page(`${config}&ajax=1`)).html;
+	// FreshRSS prepends slider=1 to AJAX forms. PHP uses the last value.
+	const slider = panel.match(/name="slider" value="(\d+)"/)?.[1] ?? '1';
+	const list = await admin.page(config, {slider, account: 'admin', operation: 'list'});
+	assert.ok(!list.html.includes('id="slider"'), 'show token controls outside the collapsed settings panel');
+	assert.ok(list.html.includes('Tokens for admin') && list.html.includes('id="mcp-label"'));
 	const form = {account: 'alice', operation: 'issue', label: 'Reader & <test>'};
 	assert.equal((await alice.page(config, form)).status, 403);
 	assert.equal((await admin.page(config, {...form, _csrf: 'invalid'})).status, 403);

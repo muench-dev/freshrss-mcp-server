@@ -7,6 +7,7 @@ $csrf = FreshRSS_Auth::csrfToken();
 <p>Each token can read the entire account, including hidden feeds and article text. Only share it with a trusted client.</p>
 <form method="post" action="<?= $action ?>">
 	<input type="hidden" name="_csrf" value="<?= $csrf ?>" />
+	<input type="hidden" name="slider" value="0" />
 	<label for="mcp-account">Account</label>
 	<select id="mcp-account" name="account" required>
 		<option value="">Choose an account</option>
