@@ -22,6 +22,7 @@ let requests = 0;
 const trap = createServer((_, res) => { requests++; res.end(); });
 const forwarded = {'X-Forwarded-Proto': 'https'};
 const config = '/i/?c=extension&a=configure&e=McpServer';
+const publicUrl = 'https://reader.example.org/reader';
 const endpoint = '/api/misc.php/McpServer';
 const fallback = '/api/misc.php?ext=McpServer';
 const version = '2026-07-28';
@@ -91,7 +92,7 @@ try {
 	trap.listen(0, '127.0.0.1');
 	await once(trap, 'listening');
 	cli('prepare');
-	cli('do-install', '--default-user', 'admin', '--base-url', 'https://reader.example.org', '--db-type', 'sqlite', '--auth-type', 'form', '--disable-update');
+	cli('do-install', '--default-user', 'admin', '--base-url', publicUrl, '--db-type', 'sqlite', '--auth-type', 'form', '--disable-update');
 	for (const user of ['admin', 'alice', 'bob']) create(user);
 	for (const user of ['alice', 'bob']) php(`${import.meta.dirname}/seed.php`, user, `http://127.0.0.1:${trap.address().port}`);
 	const db = `${data}/users/alice/db.sqlite`;
@@ -108,10 +109,16 @@ try {
 	console.log('Enabled/disabled routing passed');
 	const admin = await login('admin');
 	const alice = await login('alice');
+	function checkServerUrl(html) {
+		const field = html.match(/<input [^>]*id="mcp-server-url"[^>]*>/)?.[0] ?? '';
+		assert.ok(field.includes('readonly') && field.includes(`value="${publicUrl}${endpoint}"`), 'read-only MCP server URL');
+	}
 	const panel = (await admin.page(`${config}&ajax=1`)).html;
+	checkServerUrl(panel);
 	// FreshRSS prepends slider=1 to AJAX forms. PHP uses the last value.
 	const slider = panel.match(/name="slider" value="(\d+)"/)?.[1] ?? '1';
 	const list = await admin.page(config, {slider, account: 'admin', operation: 'list'});
+	checkServerUrl(list.html);
 	assert.ok(!list.html.includes('id="slider"'), 'show token controls outside the collapsed settings panel');
 	assert.ok(list.html.includes('Tokens for admin') && list.html.includes('id="mcp-label"'));
 	const form = {account: 'alice', operation: 'issue', label: 'Reader & <test>'};
@@ -120,14 +127,18 @@ try {
 	async function issue(account) {
 		const {html, status} = await admin.page(config, {...form, account});
 		assert.equal(status, 200);
+		checkServerUrl(html);
 		assert.match(html.replace(/fr1\.[\w.]+/g, 'redacted').slice(-15000), /Reader &amp; &lt;test&gt;/);
-		const token = html.match(/id="mcp-token">([^<]+)/)?.[1];
+		const token = html.match(/id="mcp-token"[^>]*value="([^"]+)"/)?.[1];
 		assert.ok(token);
+		assert.ok(html.includes('id="mcp-copy-token"') && html.includes('copy-token.js'));
+		assert.equal(html.split(token).length, 2, 'only one copy of the token in the response');
 		return token;
 	}
 	const revoke = token => admin.page(config, {account: 'alice', operation: 'revoke', token_id: token.split('.')[2]});
 	const a = await issue('alice'), old = await issue('alice'), b = await issue('bob');
-	assert.ok(!(await admin.page(config, {account: 'alice', operation: 'list'})).html.includes(a));
+	const listed = await admin.page(config, {account: 'alice', operation: 'list'});
+	assert.ok(!listed.html.includes(a) && !listed.html.includes('mcp-copy-token') && !listed.html.includes('copy-token.js'));
 	await revoke(old);
 	for (const token of [null, old, a.slice(0, -1) + (a.endsWith('0') ? '1' : '0')]) {
 		await rpc(token, undefined, {}, {status: 401, headers: {cookie: admin.cookie}});

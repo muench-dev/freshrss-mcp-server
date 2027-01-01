@@ -2,8 +2,11 @@
 declare(strict_types=1);
 /** @var McpServerExtension $this */
 $action = _url('extension', 'configure', 'e', $this->getName());
+$serverUrl = Minz_Url::display('/api/misc.php/' . rawurlencode($this->getName()), 'php', true);
 $csrf = FreshRSS_Auth::csrfToken();
 ?>
+<label for="mcp-server-url">MCP server URL</label>
+<input id="mcp-server-url" class="w100" type="text" readonly value="<?= htmlspecialchars($serverUrl) ?>" />
 <p>Each token can read the entire account, including hidden feeds and article text. Only share it with a trusted client.</p>
 <form method="post" action="<?= $action ?>">
 	<input type="hidden" name="_csrf" value="<?= $csrf ?>" />
@@ -21,7 +24,12 @@ $csrf = FreshRSS_Auth::csrfToken();
 	<p class="alert"><?= htmlspecialchars($this->notice) ?></p>
 <?php } ?>
 <?php if ($this->issuedToken !== '') { ?>
-	<p><code id="mcp-token"><?= htmlspecialchars($this->issuedToken) ?></code></p>
+	<div class="stick">
+		<input id="mcp-token" type="text" class="w100" size="96" aria-label="MCP token" readonly value="<?= htmlspecialchars($this->issuedToken) ?>" />
+		<button id="mcp-copy-token" type="button" class="btn" disabled>Copy</button>
+	</div>
+	<div id="mcp-copy-status" role="status"></div>
+	<script src="<?= $this->getFileUrl('copy-token.js') ?>" defer></script>
 <?php } ?>
 <?php if ($this->account !== '') { ?>
 	<h3>Tokens for <?= htmlspecialchars($this->account) ?></h3>

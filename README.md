@@ -21,9 +21,11 @@ Tested with FreshRSS 1.31.1, PHP 8.4 and SQLite. Use HTTPS and set FreshRSS's
 
 ## Connect a client
 
-Open the extension settings, select an account and choose **Manage tokens**.
-Enter a label for your client, click **Issue token** and save the token in the
-client's secret store. It is displayed once.
+Open the extension settings and copy **MCP server URL** into your client's
+endpoint setting. Select an account and choose **Manage tokens**.
+Enter a client label and click **Issue token**. The token appears only once.
+Click **Copy** beside it and paste it into the client's secret store. If your
+browser blocks clipboard access, copy the selected token manually.
 
 | Setting | Value |
 | --- | --- |
