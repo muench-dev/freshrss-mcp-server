@@ -1,0 +1,7 @@
+{
+	"name": "McpServer",
+	"entrypoint": "McpServer",
+	"type": "system",
+	"version": "1.0.0",
+	"description": "Give trusted MCP clients read-only access to one FreshRSS library per token."
+}
