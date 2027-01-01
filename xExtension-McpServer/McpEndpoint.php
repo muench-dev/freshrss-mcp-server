@@ -29,6 +29,7 @@ final class McpEndpoint {
 		}
 	}
 
+	/** @return array<string,mixed>|null */
 	private function request(Closure $authenticate): ?array {
 		$base = parse_url(Minz_Request::getBaseUrl());
 		$origin = 'https://' . ($base['host'] ?? '') . (isset($base['port']) && $base['port'] !== 443 ? ':' . $base['port'] : '');
@@ -93,6 +94,7 @@ final class McpEndpoint {
 		return $header === $name;
 	}
 
+	/** @return array<string,mixed> */
 	private function dispatch(string $method, stdClass $params): array {
 		switch ($method) {
 			case 'server/discover':
@@ -123,10 +125,18 @@ final class McpEndpoint {
 		}
 	}
 
+	/**
+	 * @param array<string,mixed> $result
+	 * @return array<string,mixed>
+	 */
 	private function result(array $result): array {
 		return ['jsonrpc' => '2.0', 'id' => $this->id, 'result' => ['resultType' => 'complete'] + $result];
 	}
 
+	/**
+	 * @param array<string,mixed> $data
+	 * @return array<string,mixed>
+	 */
 	private function error(int $status, int $code, string $message, array $data = []): array {
 		http_response_code($status);
 		$error = ['code' => $code, 'message' => $message];

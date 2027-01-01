@@ -5,6 +5,7 @@ final class McpServerExtension extends Minz_Extension {
 	public string $account = '';
 	public string $issuedToken = '';
 	public string $notice = '';
+	/** @var array<array-key,array{label:string, hash:string}> */
 	public array $tokens = [];
 
 	public function init(): void {

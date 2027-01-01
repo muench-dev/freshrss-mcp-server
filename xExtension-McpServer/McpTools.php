@@ -4,15 +4,28 @@ declare(strict_types=1);
 final class McpToolError extends RuntimeException {
 }
 
+/**
+ * @phpstan-type ToolName 'freshrss_list_categories'|'freshrss_list_feeds'|'freshrss_list_entries'|'freshrss_get_entry'
+ * @phpstan-type InputField array{type:'boolean'|'string'|'integer', ...}
+ * @phpstan-type Tool array{name:ToolName, inputSchema:array{required:list<string>, properties:array<string,InputField>, ...}, ...}
+ * @phpstan-type Summary array{id:string, feed_id:string, title:string, url:?string, published_at:string, read:bool, starred:bool}
+ */
 final class McpTools {
 	private const MAX_TEXT = 12000;
 	private const ID = ['type' => 'string', 'pattern' => '^[1-9][0-9]{0,18}$'];
 	private const LIMIT = ['type' => 'integer', 'minimum' => 1, 'maximum' => 50, 'default' => 20];
 
+	/**
+	 * @template Fields of array<string,mixed>
+	 * @param Fields $fields
+	 * @param list<string> $required
+	 * @return array{type:'object', properties:Fields, required:list<string>, additionalProperties:false}
+	 */
 	private static function schema(array $fields, array $required): array {
 		return ['type' => 'object', 'properties' => $fields, 'required' => $required, 'additionalProperties' => false];
 	}
 
+	/** @return array<string,Tool> */
 	public static function definitions(): array {
 		$text = ['type' => 'string'];
 		$flag = ['type' => 'boolean'];
@@ -23,7 +36,7 @@ final class McpTools {
 			'published_at' => $text + ['format' => 'date-time'], 'read' => $flag, 'starred' => $flag,
 		];
 		$tools = [];
-		foreach ([
+		$definitions = [
 			['list_categories', 'List categories by increasing ID.', $page, $category],
 			['list_feeds', 'List feeds including hidden subscriptions, optionally in one category.', $page + ['category_id' => self::ID],
 				$category + ['category_id' => self::ID]],
@@ -31,7 +44,8 @@ final class McpTools {
 				$page + ['feed_id' => self::ID, 'unread' => $flag, 'starred' => $flag], $entry],
 			['get_entry', 'Read stored article text (up to 12,000 characters) without marking it read.', ['entry_id' => self::ID],
 				$entry + ['content_text' => $text + ['maxLength' => self::MAX_TEXT], 'truncated' => $flag]],
-		] as [$name, $description, $inputs, $fields]) {
+		];
+		foreach ($definitions as [$name, $description, $inputs, $fields]) {
 			$item = self::schema($fields, array_keys($fields));
 			$list = $name !== 'get_entry';
 			$name = 'freshrss_' . $name;
@@ -48,6 +62,11 @@ final class McpTools {
 		return $tools;
 	}
 
+	/**
+	 * @param Tool $tool
+	 * @param array<string,mixed> $args
+	 * @return array<string,mixed>
+	 */
 	public static function call(array $tool, array $args): array {
 		$schema = $tool['inputSchema'];
 		if (array_diff($schema['required'], array_keys($args)) !== [] || array_diff_key($args, $schema['properties']) !== []) {
@@ -77,6 +96,7 @@ final class McpTools {
 		return ['items' => $items, 'next_cursor' => $next];
 	}
 
+	/** @return list<array{id:string, name:string, category_id?:string}> */
 	private static function subscriptions(bool $feeds, ?string $category, string $cursor, int $limit): array {
 		$rows = $feeds ? FreshRSS_Factory::createFeedDao()->listFeeds() : FreshRSS_Factory::createCategoryDao()->listCategories(false);
 		ksort($rows, SORT_NUMERIC);
@@ -101,6 +121,11 @@ final class McpTools {
 		return $items;
 	}
 
+	/**
+	 * @param array<string,mixed> $args
+	 * @param numeric-string $cursor
+	 * @return list<Summary>
+	 */
 	private static function entries(array $args, string $cursor, int $limit): array {
 		$state = FreshRSS_Entry::STATE_ALL;
 		if (isset($args['unread'])) {
@@ -119,6 +144,7 @@ final class McpTools {
 		return $items;
 	}
 
+	/** @return Summary */
 	private static function summary(FreshRSS_Entry $entry): array {
 		$link = html_entity_decode($entry->link(true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
 		$url = substr($link, 0, strcspn($link, '?#'));
@@ -134,6 +160,7 @@ final class McpTools {
 		];
 	}
 
+	/** @return array<string,string|bool|null> */
 	private static function detail(string $id): array {
 		$entry = FreshRSS_Factory::createEntryDao()->searchById($id);
 		if ($entry === null) {

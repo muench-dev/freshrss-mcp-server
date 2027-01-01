@@ -1,0 +1,78 @@
+name: Automated tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: FreshRSS extension checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out McpServer
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check spelling
+        uses: crate-ci/typos@83ad6785b516791a8063232fa0d4d45a9a58dabb # v1.54.0
+        with:
+          files: README.md xExtension-McpServer tests
+
+      - name: Check out FreshRSS
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: FreshRSS/FreshRSS
+          ref: 598b6b66ce5a75003022bb40e20f8c3c249dd6bb # 1.31.1
+          path: freshrss
+          persist-credentials: false
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, gmp, intl, mbstring, pdo_sqlite, simplexml, xmlwriter, zip
+          coverage: none
+          tools: composer:v2
+
+      - name: Check PHP and PHTML syntax
+        run: find xExtension-McpServer tests -type f \( -name '*.php' -o -name '*.phtml' \) -print0 | xargs -0 -n1 php -l
+
+      - name: Cache Composer downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('freshrss/composer.lock') }}
+
+      - name: Install FreshRSS development tools
+        run: composer install --working-dir=freshrss --prefer-dist --no-progress --no-interaction --no-plugins --no-scripts
+
+      - name: PHP_CodeSniffer
+        run: freshrss/vendor/bin/phpcs --standard=freshrss/phpcs.xml -s xExtension-McpServer tests
+
+      - name: PHPStan
+        run: freshrss/vendor/bin/phpstan analyse --memory-limit=512M --no-progress
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install Node.js development tools
+        run: npm ci --ignore-scripts
+      - name: Check JavaScript and Markdown
+        run: npm run lint
+      - name: Test FreshRSS and MCP client integration
+        run: npm test

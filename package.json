@@ -1,0 +1,16 @@
+{
+  "name": "freshrss-mcp-server-tests",
+  "private": true,
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "lint": "eslint tests && markdownlint-cli2 README.md",
+    "test": "node tests/run.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "eslint": "10.16.0",
+    "globals": "17.14.0",
+    "markdownlint-cli2": "0.24.2"
+  }
+}

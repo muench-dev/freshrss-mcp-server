@@ -1,0 +1,16 @@
+parameters:
+	level: 6
+	phpVersion: 80400
+	fileExtensions:
+		- php
+		- phtml
+	paths:
+		- xExtension-McpServer
+		- tests
+	scanDirectories:
+		- freshrss/app
+		- freshrss/lib/Minz
+	scanFiles:
+		- freshrss/cli/_cli.php
+		- freshrss/constants.php
+		- freshrss/lib/lib_rss.php

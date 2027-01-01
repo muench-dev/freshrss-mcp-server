@@ -1,5 +1,7 @@
 # FreshRSS MCP Server
 
+[![Automated tests](https://github.com/muench-dev/freshrss-mcp-server/actions/workflows/tests.yml/badge.svg)](https://github.com/muench-dev/freshrss-mcp-server/actions/workflows/tests.yml)
+
 Give an MCP client read-only access to a [FreshRSS](https://freshrss.org/) library.
 For example, ask it to find unread starred articles in a category and summarize
 the latest one. The extension runs inside FreshRSS and leaves article flags unchanged.
@@ -104,3 +106,29 @@ try {
 - **Plain-text 404 or 503:** Check the extension and global API switches respectively.
 - **MCP error `-32020` or `-32022`:** Check the protocol version and make sure
   the proxy forwards `Authorization`, `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name`.
+
+## Development and testing
+
+The [test workflow](.github/workflows/tests.yml) adapts the
+[FreshRSS extension checks](https://github.com/FreshRSS/Extensions/tree/main/.github)
+to this repository. A separate [zizmor job](.github/workflows/zizmor.yml)
+audits the workflows. Both run on pushes and pull requests to `main`.
+
+From a clean checkout, use PHP 8.4 with FreshRSS's required extensions,
+Composer 2, Node.js 24 and npm:
+
+```sh
+git clone --depth 1 --branch 1.31.1 https://github.com/FreshRSS/FreshRSS.git freshrss
+composer install --working-dir=freshrss --no-plugins --no-scripts
+freshrss/vendor/bin/phpcs --standard=freshrss/phpcs.xml -s xExtension-McpServer tests
+freshrss/vendor/bin/phpstan analyse --memory-limit=512M
+npm ci --ignore-scripts
+npm run lint
+npm test
+```
+
+The tests start a loopback PHP server with a temporary SQLite installation.
+They exercise the admin forms, token revocation, account isolation, both API
+routes, pagination, error handling and an official MCP client. They require
+no existing FreshRSS account or token. Only `xExtension-McpServer/` is needed
+on the server.
